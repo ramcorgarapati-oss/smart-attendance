@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Smart Attendance" />
+<meta name="theme-color" content="#0f1117" />
+<meta name="description" content="Face recognition attendance system with GPS tagging" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" type="image/png" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%233b82f6' width='180' height='180'/><text x='50%' y='50%' font-size='90' text-anchor='middle' dominant-baseline='middle' fill='white'>🧠</text></svg>" />
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%233b82f6' width='180' height='180'/><text x='50%' y='50%' font-size='90' text-anchor='middle' dominant-baseline='middle' fill='white'>🧠</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js"></script>
+<title>Smart Attendance</title>
+<style>
+:root {
+  --bg: #0f1117;
+  --surface: #181b24;
+  --card: #1e2230;
+  --border: rgba(255,255,255,0.08);
+  --text: #f0f2f7;
+  --accent: #3b82f6;
+  --success: #22c55e;
+  --danger: #ef4444;
+  --safe-bottom: env(safe-area-inset-bottom);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+html, body { width: 100%; height: 100%; }
+body { 
+  background: var(--bg); 
+  color: var(--text); 
+  font-family: 'DM Sans', sans-serif;
+  overflow-x: hidden;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+.topnav { padding: 14px 16px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+.brand-icon { font-size: 24px; }
+.brand-name { font-size: 16px; font-weight: 600; margin-left: 10px; display: flex; align-items: center; }
+.tabs { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; position: sticky; top: 56px; z-index: 99; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex: 1; min-width: 65px; padding: 12px 6px; text-align: center; font-size: 11px; cursor: pointer; border-bottom: 3px solid transparent; color: var(--text); opacity: 0.6; transition: all 0.2s; white-space: nowrap; }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); opacity: 1; }
+.main { padding: 16px; max-width: 600px; margin: 0 auto; padding-bottom: 140px; }
+.page { display: none; }
+.page.active { display: block; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+.card-title { font-size: 12px; font-weight: 600; color: #999; text-transform: uppercase; margin-bottom: 12px; letter-spacing: 0.5px; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; border: none; width: 100%; transition: all 0.18s; -webkit-user-select: none; -webkit-appearance: none; }
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-ghost { background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text); }
+.btn-sm { padding: 8px 12px; font-size: 12px; width: auto; }
+.btn-row { display: flex; gap: 10px; }
+.btn-row .btn { flex: 1; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+input[type=text], input[type=password], select { width: 100%; padding: 10px 12px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 14px; font-family: 'DM Sans', sans-serif; margin-bottom: 10px; -webkit-appearance: none; outline: none; }
+input:focus, select:focus { border-color: var(--accent); }
+label { font-size: 12px; color: #aaa; display: block; margin-bottom: 6px; font-weight: 500; }
+.cam-wrap { position: relative; width: 100%; aspect-ratio: 4/3; background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
+video, canvas { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+canvas.ov { pointer-events: none; }
+.cam-offline { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #666; gap: 10px; font-size: 13px; }
+.cam-offline-icon { font-size: 40px; }
+.status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+.badge-loading { background: rgba(245,158,11,0.15); color: #f59e0b; }
+.badge-ready { background: rgba(34,197,94,0.15); color: #22c55e; }
+.badge-error { background: rgba(239,68,68,0.15); color: #ef4444; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.log-item { display: flex; align-items: center; gap: 12px; padding: 10px; background: var(--surface); border-radius: 8px; margin-bottom: 8px; }
+.log-avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: rgba(34,197,94,0.15); }
+.log-name { font-size: 14px; font-weight: 500; }
+.log-time { font-size: 11px; color: #999; margin-top: 2px; }
+.log-badge { margin-left: auto; font-size: 10px; padding: 3px 8px; border-radius: 999px; background: rgba(34,197,94,0.15); color: #22c55e; flex-shrink: 0; }
+.result-overlay { padding: 20px; text-align: center; border-radius: 8px; margin-top: 12px; display: none; }
+.result-overlay.success { background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.2); }
+.result-overlay.fail { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.2); }
+.result-icon { font-size: 48px; margin-bottom: 12px; }
+.result-name { font-size: 18px; font-weight: 600; margin: 8px 0 4px; }
+.result-time { font-size: 12px; color: #999; }
+.result-gps { font-size: 11px; color: #999; margin-top: 8px; }
+.toast { position: fixed; bottom: max(80px, calc(80px + var(--safe-bottom))); left: 16px; right: 16px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; font-size: 13px; opacity: 0; transform: translateY(20px); transition: all 0.3s; z-index: 999; pointer-events: none; }
+.toast.show { opacity: 1; transform: translateY(0); }
+.login-wrap { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
+.login-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 28px 20px; width: 100%; max-width: 340px; }
+.login-logo { text-align: center; margin-bottom: 24px; }
+.login-logo .icon { font-size: 48px; margin-bottom: 12px; }
+.login-logo h1 { font-size: 20px; font-weight: 600; }
+.login-logo p { font-size: 12px; color: #999; margin-top: 4px; }
+.role-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.role-btn { padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: #999; font-family: 'DM Sans', sans-serif; font-size: 13px; cursor: pointer; transition: all 0.15s; text-align: center; -webkit-appearance: none; }
+.role-btn.active { background: rgba(59,130,246,0.15); color: var(--accent); border-color: var(--accent); }
+.error-msg { background: rgba(239,68,68,0.15); color: #ef4444; border-radius: 8px; padding: 10px 12px; font-size: 12px; margin-bottom: 12px; display: none; }
+.empty-state { text-align: center; padding: 32px 16px; color: #999; }
+.empty-icon { font-size: 36px; margin-bottom: 8px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; text-align: center; }
+.stat-val { font-size: 24px; font-weight: 600; }
+.stat-label { font-size: 10px; color: #999; margin-top: 4px; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+.person-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.person-item:last-child { border: none; }
+.person-info { flex: 1; min-width: 0; }
+.person-name { font-size: 14px; font-weight: 500; }
+.person-sub { font-size: 11px; color: #999; margin-top: 2px; }
+.remove-btn { width: 28px; height: 28px; border-radius: 6px; border: 1px solid rgba(239,68,68,0.2); background: transparent; color: #ef4444; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; -webkit-appearance: none; }
+@keyframes ring { 0%{box-shadow:0 0 0 0 rgba(59,130,246,0.4)} 100%{box-shadow:0 0 0 15px transparent} }
+.scanning { animation: ring 1s infinite; }
+.scroll-list { max-height: 300px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#cap-preview { display: none; margin-bottom: 12px; border-radius: 8px; overflow: hidden; }
+#cap-preview canvas { width: 100%; display: block; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen" class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="icon">🧠</div>
+      <h1>Smart Attendance</h1>
+      <p>Face Recognition System</p>
+    </div>
+    <div class="role-toggle">
+      <button class="role-btn active" onclick="selectRole('employee')" id="role-emp">👤 Employee</button>
+      <button class="role-btn" onclick="selectRole('hr')" id="role-hr">🔐 HR Admin</button>
+    </div>
+    <div id="emp-fields">
+      <label>Employee Name</label>
+      <input type="text" id="emp-name" placeholder="Your name" />
+      <label>Employee ID</label>
+      <input type="text" id="emp-id" placeholder="Your ID" />
+    </div>
+    <div id="hr-fields" style="display:none">
+      <label>HR Password</label>
+      <input type="password" id="hr-pass" placeholder="Password" />
+    </div>
+    <div class="error-msg" id="login-error">❌ Incorrect password</div>
+    <button class="btn btn-primary" onclick="doLogin()">Enter →</button>
+    <p style="text-align:center;font-size:11px;color:#999;margin-top:14px">Default: <code style="background:rgba(255,255,255,0.05);padding:2px 6px;border-radius:4px">admin123</code></p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none">
+  <nav class="topnav">
+    <div class="brand-name">
+      <span class="brand-icon">🧠</span>
+      <span>SmartAttend</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="logout()">Logout</button>
+  </nav>
+
+  <div class="tabs" id="emp-tabs">
+    <div class="tab active" onclick="showPage('mark','emp')">📸 Mark</div>
+    <div class="tab" onclick="showPage('mylog','emp')">📋 My Log</div>
+  </div>
+
+  <div class="tabs" id="hr-tabs" style="display:none">
+    <div class="tab active" onclick="showPage('dashboard','hr')">📊 Dashboard</div>
+    <div class="tab" onclick="showPage('register','hr')">➕ Register</div>
+    <div class="tab" onclick="showPage('employees','hr')">👥 People</div>
+    <div class="tab" onclick="showPage('hrlog','hr')">📋 Logs</div>
+    <div class="tab" onclick="showPage('sessions','hr')">🔐 Sessions</div>
+    <div class="tab" onclick="showPage('setup','hr')">⚙️ Setup</div>
+  </div>
+
+  <div class="main">
+
+    <!-- MARK ATTENDANCE -->
+    <div class="page active" id="page-mark">
+      <div class="card">
+        <div id="model-status"><span class="status-badge badge-loading"><span class="dot"></span> Loading AI...</span></div>
+        <div id="gps-status" style="display:none;margin-top:10px"><span class="status-badge badge-loading"><span class="dot"></span> Getting GPS...</span></div>
+        <div class="cam-wrap">
+          <video id="video" autoplay muted playsinline></video>
+          <canvas class="ov" id="overlay"></canvas>
+          <div class="cam-offline" id="cam-offline">📷 Camera off</div>
+        </div>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn btn-ghost" onclick="toggleCamera()" id="cam-btn">▶ Camera</button>
+          <button class="btn btn-primary" id="scan-btn" onclick="markAttendance()">📸 Mark</button>
+        </div>
+      </div>
+      <div class="result-overlay" id="result-box">
+        <div class="result-icon" id="result-icon">✅</div>
+        <div class="result-name" id="result-name"></div>
+        <div class="result-time" id="result-time"></div>
+        <div class="result-gps" id="result-gps" style="display:none"></div>
+      </div>
+    </div>
+
+    <!-- MY LOG -->
+    <div class="page" id="page-mylog">
+      <div class="card">
+        <div class="card-title">📋 My Attendance</div>
+        <div id="mylog-list"><div class="empty-state"><div class="empty-icon">📭</div>No records</div></div>
+      </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div class="page" id="page-dashboard">
+      <div class="stats">
+        <div class="stat-card"><div class="stat-val" id="s-reg">0</div><div class="stat-label">Registered</div></div>
+        <div class="stat-card"><div class="stat-val" id="s-present">0</div><div class="stat-label">Present</div></div>
+        <div class="stat-card"><div class="stat-val" id="s-absent">0</div><div class="stat-label">Absent</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">📅 Today <span id="today-date"></span></div>
+        <div id="hr-log-today"><div class="empty-state"><div class="empty-icon">📭</div>No attendance yet</div></div>
+      </div>
+    </div>
+
+    <!-- REGISTER -->
+    <div class="page" id="page-register">
+      <div class="card">
+        <div class="card-title">📸 Step 1 — Capture Face</div>
+        <div class="cam-wrap">
+          <video id="reg-video" autoplay muted playsinline></video>
+          <canvas class="ov" id="reg-overlay"></canvas>
+          <div class="cam-offline" id="reg-cam-offline">📷 Camera off</div>
+        </div>
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn btn-ghost" onclick="toggleRegCamera()" id="reg-cam-btn">▶ Camera</button>
+          <button class="btn btn-primary" onclick="captureFace()">📸 Capture</button>
+        </div>
+      </div>
+      <div id="cap-preview" class="card" style="padding:10px">
+        <canvas id="cap-canvas" style="width:100%;border-radius:8px"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">👤 Step 2 — Details</div>
+        <label>Full Name</label>
+        <input type="text" id="reg-name" placeholder="Ravi Kumar" />
+        <label>Employee ID</label>
+        <input type="text" id="reg-eid" placeholder="EMP001" />
+        <label>Department</label>
+        <input type="text" id="reg-dept" placeholder="Engineering" />
+        <button class="btn btn-primary" onclick="registerFace()">✅ Register</button>
+      </div>
+    </div>
+
+    <!-- EMPLOYEES -->
+    <div class="page" id="page-employees">
+      <div class="card">
+        <div class="card-title">👥 All Employees (<span id="emp-count">0</span>)</div>
+        <div id="emp-list"><div class="empty-state">No employees</div></div>
+      </div>
+    </div>
+
+    <!-- LOGS -->
+    <div class="page" id="page-hrlog">
+      <div class="card">
+        <div class="card-title">📋 All Logs</div>
+        <select id="log-date-filter" onchange="renderHrLogs()" style="width:100%;padding:8px;margin-bottom:12px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:8px;color:var(--text);">
+          <option value="">All dates</option>
+        </select>
+        <div id="hr-all-logs"><div class="empty-state">No logs</div></div>
+      </div>
+    </div>
+
+    <!-- SESSIONS -->
+    <div class="page" id="page-sessions">
+      <div class="card">
+        <div class="card-title">🔐 Login/Logout Activity</div>
+        <div id="sessions-list"><div class="empty-state">No activity</div></div>
+      </div>
+    </div>
+
+    <!-- SETUP -->
+    <div class="page" id="page-setup">
+      <div class="card">
+        <div class="card-title">🔐 Change Password</div>
+        <label>New Password</label>
+        <input type="password" id="new-pass" placeholder="New password" />
+        <label>Confirm</label>
+        <input type="password" id="confirm-pass" placeholder="Confirm password" />
+        <button class="btn btn-primary" onclick="changePassword()">Update</button>
+      </div>
+      <div class="card">
+        <div class="card-title" style="color:#ef4444">⚠️ Danger Zone</div>
+        <button class="btn btn-primary" style="background:#ef4444" onclick="clearAllData()">🗑 Clear All Data</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/';
+let modelsLoaded = false;
+let empStream = null, regStream = null;
+let detLoop = null, regLoop = null;
+let capturedCanvas = null;
+let currentRole = 'employee';
+let currentUser = null;
+let currentGPS = { lat: null, lng: null, accuracy: null };
+
+function getState() {
+  return {
+    faces: JSON.parse(localStorage.getItem('sa_faces') || '[]'),
+    logs: JSON.parse(localStorage.getItem('sa_logs') || '[]'),
+    sessions: JSON.parse(localStorage.getItem('sa_sessions') || '[]'),
+    hrPass: localStorage.getItem('sa_hrpass') || 'admin123',
+  };
+}
+function saveFaces(f) { localStorage.setItem('sa_faces', JSON.stringify(f)); }
+function saveLogs(l) { localStorage.setItem('sa_logs', JSON.stringify(l)); }
+function saveSessions(s) { localStorage.setItem('sa_sessions', JSON.stringify(s)); }
+function today() { return new Date().toISOString().slice(0,10); }
+function nowTime() { return new Date().toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit'}); }
+
+// GPS
+function startGPSTracking() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.watchPosition(
+    (pos) => { currentGPS = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy }; },
+    (err) => {},
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+  );
+}
+
+// LOGIN
+function selectRole(r) {
+  currentRole = r;
+  document.getElementById('role-emp').classList.toggle('active', r==='employee');
+  document.getElementById('role-hr').classList.toggle('active', r==='hr');
+  document.getElementById('emp-fields').style.display = r==='employee' ? '' : 'none';
+  document.getElementById('hr-fields').style.display = r==='hr' ? '' : 'none';
+  document.getElementById('login-error').style.display = 'none';
+}
+
+function doLogin() {
+  const st = getState();
+  if (currentRole === 'hr') {
+    const pass = document.getElementById('hr-pass').value;
+    if (pass !== st.hrPass) { document.getElementById('login-error').style.display = ''; return; }
+    currentUser = { role: 'hr', name: 'HR Admin' };
+    logSession('login', 'HR Admin', 'hr');
+  } else {
+    const name = document.getElementById('emp-name').value.trim();
+    const eid = document.getElementById('emp-id').value.trim();
+    if (!name || !eid) { showToast('Enter name and ID'); return; }
+    currentUser = { role: 'employee', name, eid };
+    logSession('login', name, 'employee', eid);
+  }
+  showApp(currentRole);
+}
+
+function showApp(role) {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = '';
+  document.getElementById('emp-tabs').style.display = role==='employee' ? 'flex' : 'none';
+  document.getElementById('hr-tabs').style.display = role==='hr' ? 'flex' : 'none';
+  startGPSTracking();
+  if (role === 'hr') { showPage('dashboard','hr'); updateHrUI(); }
+  else { showPage('mark','emp'); }
+  loadModels();
+}
+
+function logout() {
+  if (currentUser) logSession('logout', currentUser.name, currentUser.role, currentUser.eid);
+  stopAllCameras();
+  currentUser = null;
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('hr-pass').value = '';
+  document.getElementById('emp-name').value = '';
+  document.getElementById('emp-id').value = '';
+}
+
+function logSession(action, name, role, eid = null) {
+  const st = getState();
+  st.sessions.push({ action, name, role, eid, timestamp: new Date().toISOString(), date: today(), time: nowTime() });
+  saveSessions(st.sessions);
+}
+
+// TABS
+function showPage(id, tabGroup) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.querySelectorAll(`#${tabGroup}-tabs .tab`).forEach((t, i) => {
+    const tabs = ['mark','mylog', 'dashboard', 'register', 'employees', 'hrlog', 'sessions', 'setup'];
+    t.classList.toggle('active', tabs.indexOf(id) === i);
+  });
+  if (id === 'mylog') renderMyLog();
+  if (id === 'employees') renderEmployees();
+  if (id === 'hrlog') renderHrLogs();
+  if (id === 'sessions') renderSessions();
+  if (id === 'dashboard') updateHrUI();
+}
+
+// AI MODELS
+async function loadModels() {
+  if (modelsLoaded) return;
+  try {
+    await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+    await faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL);
+    await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+    modelsLoaded = true;
+    document.getElementById('model-status').innerHTML = '<span class="status-badge badge-ready"><span class="dot"></span> AI Ready</span>';
+  } catch(e) {
+    document.getElementById('model-status').innerHTML = '<span class="status-badge badge-error"><span class="dot"></span> Failed</span>';
+  }
+}
+
+// CAMERA
+async function toggleCamera() {
+  if (empStream) { stopEmpCamera(); return; }
+  try {
+    empStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+    const v = document.getElementById('video');
+    v.srcObject = empStream;
+    await v.play();
+    document.getElementById('cam-offline').style.display = 'none';
+    document.getElementById('cam-btn').textContent = '⏹ Stop';
+    startEmpLoop();
+  } catch(e) { showToast('Camera denied'); }
+}
+
+function stopEmpCamera() {
+  if (empStream) { empStream.getTracks().forEach(t=>t.stop()); empStream=null; }
+  clearInterval(detLoop);
+  document.getElementById('video').srcObject = null;
+  document.getElementById('cam-offline').style.display = 'flex';
+  document.getElementById('cam-btn').textContent = '▶ Camera';
+  document.getElementById('overlay').getContext('2d').clearRect(0,0,9999,9999);
+}
+
+function startEmpLoop() {
+  const v = document.getElementById('video');
+  const ov = document.getElementById('overlay');
+  detLoop = setInterval(async () => {
+    if (!empStream || !v.videoWidth) return;
+    ov.width = v.videoWidth; ov.height = v.videoHeight;
+    const ctx = ov.getContext('2d');
+    ctx.clearRect(0,0,ov.width,ov.height);
+    const dets = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks(true);
+    if (dets.length > 0) {
+      dets.forEach(d => {
+        const b = d.detection.box;
+        ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2;
+        ctx.strokeRect(b.x,b.y,b.width,b.height);
+      });
+    }
+  }, 700);
+}
+
+// MARK
+async function markAttendance() {
+  if (!modelsLoaded || !empStream) { showToast('Camera not ready'); return; }
+  const st = getState();
+  if (!st.faces.length) { showToast('No employees registered'); return; }
+  
+  const v = document.getElementById('video');
+  const btn = document.getElementById('scan-btn');
+  btn.textContent = '🔄 Scanning...';
+  btn.disabled = true;
+  btn.classList.add('scanning');
+  
+  try {
+    const dets = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks(true).withFaceDescriptors();
+    if (!dets?.length) { showResult(false, 'No face', 'Look at camera'); btn.textContent='📸 Mark'; btn.disabled=false; btn.classList.remove('scanning'); return; }
+    
+    const labeled = st.faces.map(p => new faceapi.LabeledFaceDescriptors(p.eid + '|||' + p.name, [new Float32Array(p.descriptor)]));
+    const matcher = new faceapi.FaceMatcher(labeled, 0.48);
+    const best = matcher.findBestMatch(dets[0].descriptor);
+    
+    if (best.label === 'unknown') {
+      showResult(false, 'Not found', 'Contact HR');
+    } else {
+      const [eid, name] = best.label.split('|||');
+      const already = st.logs.find(l => l.eid===eid && l.date===today());
+      if (already) {
+        showResult(false, name, `Already marked at ${already.time}`);
+      } else {
+        const entry = { eid, name, date: today(), time: nowTime(), synced: false, gps: currentGPS };
+        st.logs.push(entry);
+        saveLogs(st.logs);
+        showResult(true, name, `Marked at ${entry.time}`, entry.gps);
+      }
+    }
+  } catch(e) { showToast('Error: '+e.message); }
+  btn.textContent = '📸 Mark';
+  btn.disabled = false;
+  btn.classList.remove('scanning');
+}
+
+function showResult(ok, name, sub, gps) {
+  const box = document.getElementById('result-box');
+  box.className = 'result-overlay ' + (ok ? 'success' : 'fail');
+  box.style.display = '';
+  document.getElementById('result-icon').textContent = ok ? '✅' : '❌';
+  document.getElementById('result-name').textContent = name;
+  document.getElementById('result-time').textContent = sub;
+  
+  const gpsEl = document.getElementById('result-gps');
+  if (gps?.lat) {
+    gpsEl.style.display = '';
+    gpsEl.textContent = `📍 ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} ±${Math.round(gps.accuracy)}m`;
+  }
+  setTimeout(() => { box.style.display = 'none'; }, 4000);
+}
+
+// REGISTER
+async function toggleRegCamera() {
+  if (regStream) { stopRegCamera(); return; }
+  try {
+    regStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+    const v = document.getElementById('reg-video');
+    v.srcObject = regStream;
+    await v.play();
+    document.getElementById('reg-cam-offline').style.display = 'none';
+    document.getElementById('reg-cam-btn').textContent = '⏹ Stop';
+    startRegLoop();
+  } catch(e) { showToast('Camera access denied'); }
+}
+
+function stopRegCamera() {
+  if (regStream) { regStream.getTracks().forEach(t=>t.stop()); regStream=null; }
+  clearInterval(regLoop);
+  document.getElementById('reg-video').srcObject = null;
+  document.getElementById('reg-cam-offline').style.display = 'flex';
+  document.getElementById('reg-cam-btn').textContent = '▶ Camera';
+}
+
+function startRegLoop() {
+  const v = document.getElementById('reg-video');
+  const ov = document.getElementById('reg-overlay');
+  regLoop = setInterval(async () => {
+    if (!regStream || !v.videoWidth) return;
+    ov.width = v.videoWidth; ov.height = v.videoHeight;
+    const ctx = ov.getContext('2d');
+    ctx.clearRect(0,0,ov.width,ov.height);
+    const dets = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks(true);
+    if (dets.length > 0) {
+      const b = dets[0].detection.box;
+      ctx.strokeStyle = '#3b82f6'; ctx.lineWidth = 2;
+      ctx.strokeRect(b.x,b.y,b.width,b.height);
+    }
+  }, 600);
+}
+
+function captureFace() {
+  const v = document.getElementById('reg-video');
+  if (!regStream || !v.videoWidth) { showToast('Start camera first'); return; }
+  const c = document.getElementById('cap-canvas');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  capturedCanvas = c;
+  document.getElementById('cap-preview').style.display = '';
+  showToast('📸 Face captured');
+}
+
+async function registerFace() {
+  const name = document.getElementById('reg-name').value.trim();
+  const eid = document.getElementById('reg-eid').value.trim();
+  if (!name || !eid) { showToast('Enter name and ID'); return; }
+  if (!capturedCanvas) { showToast('Capture a face first'); return; }
+  showToast('⏳ Processing...');
+  try {
+    const det = await faceapi.detectSingleFace(capturedCanvas, new faceapi.TinyFaceDetectorOptions()).withFaceLandmarks(true).withFaceDescriptor();
+    if (!det) { showToast('No face found'); return; }
+    const faces = getState().faces;
+    if (faces.find(f => f.eid === eid)) { showToast('ID already exists'); return; }
+    faces.push({ name, eid, dept: document.getElementById('reg-dept').value || '—', descriptor: Array.from(det.descriptor), photo: capturedCanvas.toDataURL('image/jpeg',0.5), registered: today() });
+    saveFaces(faces);
+    document.getElementById('reg-name').value = '';
+    document.getElementById('reg-eid').value = '';
+    document.getElementById('reg-dept').value = '';
+    document.getElementById('cap-preview').style.display = 'none';
+    capturedCanvas = null;
+    showToast(`✅ ${name} registered!`);
+  } catch(e) { showToast('Error: ' + e.message); }
+}
+
+// HR UI
+function updateHrUI() {
+  const st = getState();
+  const todayLogs = st.logs.filter(l => l.date === today());
+  document.getElementById('s-reg').textContent = st.faces.length;
+  document.getElementById('s-present').textContent = todayLogs.length;
+  document.getElementById('s-absent').textContent = Math.max(0, st.faces.length - todayLogs.length);
+  document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-IN', {weekday:'short',day:'numeric',month:'short'});
+  renderTodayLog(todayLogs);
+  renderEmployees();
+  populateDateFilter();
+}
+
+function renderTodayLog(logs) {
+  const el = document.getElementById('hr-log-today');
+  if (!logs?.length) { el.innerHTML = '<div class="empty-state">No attendance yet</div>'; return; }
+  el.innerHTML = logs.map(l => `<div class="log-item"><div class="log-avatar">👤</div><div style="flex:1"><div class="log-name">${l.name}</div><div class="log-time">${l.eid} · ${l.time}${l.gps?.lat ? ' · 📍' : ''}</div></div><span class="log-badge">Present</span></div>`).join('');
+}
+
+function renderEmployees() {
+  const faces = getState().faces;
+  const el = document.getElementById('emp-list');
+  document.getElementById('emp-count').textContent = faces.length;
+  if (!faces.length) { el.innerHTML = '<div class="empty-state">No employees</div>'; return; }
+  el.innerHTML = faces.map((f,i) => `<div class="person-item"><img src="${f.photo}" class="avatar" onerror="this.style.display='none'" /><div class="person-info"><div class="person-name">${f.name}</div><div class="person-sub">${f.eid}</div></div><button class="remove-btn" onclick="removePerson(${i})">🗑</button></div>`).join('');
+}
+
+function removePerson(i) {
+  if (!confirm('Remove this employee?')) return;
+  const faces = getState().faces;
+  faces.splice(i,1);
+  saveFaces(faces);
+  renderEmployees();
+  updateHrUI();
+  showToast('Employee removed');
+}
+
+function renderMyLog() {
+  if (!currentUser) return;
+  const st = getState();
+  const myLogs = st.logs.filter(l => l.eid === currentUser.eid).reverse();
+  const el = document.getElementById('mylog-list');
+  if (!myLogs.length) { el.innerHTML = '<div class="empty-state">No records</div>'; return; }
+  el.innerHTML = myLogs.map(l => `<div class="log-item"><div class="log-avatar">✅</div><div style="flex:1"><div class="log-name">${l.date}</div><div class="log-time">Marked at ${l.time}</div></div></div>`).join('');
+}
+
+function populateDateFilter() {
+  const logs = getState().logs;
+  const dates = [...new Set(logs.map(l=>l.date))].sort().reverse();
+  const sel = document.getElementById('log-date-filter');
+  sel.innerHTML = '<option value="">All dates</option>' + dates.map(d => `<option value="${d}">${d}</option>`).join('');
+}
+
+function renderHrLogs() {
+  const st = getState();
+  const filter = document.getElementById('log-date-filter').value;
+  let logs = filter ? st.logs.filter(l=>l.date===filter) : st.logs;
+  logs = [...logs].reverse();
+  const el = document.getElementById('hr-all-logs');
+  if (!logs.length) { el.innerHTML = '<div class="empty-state">No logs</div>'; return; }
+  el.innerHTML = logs.map(l => `<div class="log-item"><div class="log-avatar">✅</div><div style="flex:1"><div class="log-name">${l.name}</div><div class="log-time">${l.eid} · ${l.date} · ${l.time}</div></div></div>`).join('');
+}
+
+function renderSessions() {
+  const st = getState();
+  const el = document.getElementById('sessions-list');
+  if (!st.sessions?.length) { el.innerHTML = '<div class="empty-state">No activity</div>'; return; }
+  const sorted = [...st.sessions].reverse();
+  el.innerHTML = sorted.map(s => `<div class="log-item"><div class="log-avatar">${s.action === 'login' ? '📥' : '📤'}</div><div style="flex:1"><div class="log-name">${s.name}</div><div class="log-time">${s.date} · ${s.time}</div></div><span class="log-badge" style="background:${s.action==='login'?'rgba(34,197,94,0.15)':'rgba(239,68,68,0.15)'};color:${s.action==='login'?'#22c55e':'#ef4444'}">${s.action.toUpperCase()}</span></div>`).join('');
+}
+
+// SETTINGS
+function changePassword() {
+  const np = document.getElementById('new-pass').value;
+  const cp = document.getElementById('confirm-pass').value;
+  if (!np) { showToast('Enter password'); return; }
+  if (np !== cp) { showToast('Passwords do not match'); return; }
+  localStorage.setItem('sa_hrpass', np);
+  document.getElementById('new-pass').value = '';
+  document.getElementById('confirm-pass').value = '';
+  showToast('✅ Password updated');
+}
+
+function clearAllData() {
+  if (!confirm('Delete ALL data?')) return;
+  localStorage.clear();
+  location.reload();
+}
+
+function stopAllCameras() {
+  if (empStream) { empStream.getTracks().forEach(t=>t.stop()); empStream=null; }
+  if (regStream) { regStream.getTracks().forEach(t=>t.stop()); regStream=null; }
+  clearInterval(detLoop); clearInterval(regLoop);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// PWA
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+document.addEventListener('keydown', e => { 
+  if (e.key==='Enter' && document.getElementById('login-screen').style.display!=='none') doLogin(); 
+});
+</script>
+</body>
+</html>
